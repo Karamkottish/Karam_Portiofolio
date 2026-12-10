@@ -2,7 +2,7 @@
 
 import { useRef, useState, useEffect, useCallback } from "react"
 import { createPortal } from "react-dom"
-import { motion, AnimatePresence } from "framer-motion"
+import { motion, AnimatePresence, useReducedMotion, type PanInfo } from "framer-motion"
 import { Github, ExternalLink, Folders, Smartphone, Globe, MessageSquare, Leaf, Rocket, PlayCircle, X, Building2, Car, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { usePerspective } from "@/components/PerspectiveProvider"
@@ -333,10 +333,17 @@ function scrollBehavior(): ScrollBehavior {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
 }
 
-// A row of 16:9 slides that scrolls sideways inside the card; a slide opens the lightbox
+// How far (px) a mouse must move before a press on a slide counts as a drag, not a click
+const DRAG_THRESHOLD = 6
+
+// A row of 16:9 slides that scrolls sideways inside the card; a slide opens the lightbox.
+// Touch scrolls natively; a mouse can grab the row and fling it one slide at a time.
 function ProjectGallery({ title, images, onOpen }: { title: string; images: ProjectImage[]; onOpen: (index: number) => void }) {
     const trackRef = useRef<HTMLDivElement>(null)
     const [active, setActive] = useState(0)
+    const [grabbing, setGrabbing] = useState(false)
+    const drag = useRef<{ pointerId: number; startX: number; startScroll: number; startIndex: number; lastX: number; lastTime: number; velocity: number; moved: boolean } | null>(null)
+    const suppressClick = useRef(false)
 
     function handleScroll() {
         const track = trackRef.current
@@ -348,6 +355,69 @@ function ProjectGallery({ title, images, onOpen }: { title: string; images: Proj
         if (track) track.scrollTo({ left: index * track.clientWidth, behavior: scrollBehavior() })
     }
 
+    function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+        const track = trackRef.current
+        if (!track || e.pointerType !== "mouse" || e.button !== 0 || images.length < 2) return
+        drag.current = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startScroll: track.scrollLeft,
+            startIndex: Math.round(track.scrollLeft / track.clientWidth),
+            lastX: e.clientX,
+            lastTime: e.timeStamp,
+            velocity: 0,
+            moved: false,
+        }
+    }
+
+    function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+        const track = trackRef.current
+        const d = drag.current
+        if (!track || !d || e.pointerId !== d.pointerId) return
+        const dx = e.clientX - d.startX
+        if (!d.moved) {
+            if (Math.abs(dx) < DRAG_THRESHOLD) return
+            // Only now is it a drag: capturing earlier would steal the click from the slide
+            d.moved = true
+            track.setPointerCapture(e.pointerId)
+            track.style.scrollSnapType = "none"
+            setGrabbing(true)
+        }
+        const dt = e.timeStamp - d.lastTime
+        if (dt > 0) d.velocity = (e.clientX - d.lastX) / dt
+        d.lastX = e.clientX
+        d.lastTime = e.timeStamp
+        track.scrollLeft = d.startScroll - dx
+    }
+
+    function endDrag(e: React.PointerEvent<HTMLDivElement>) {
+        const track = trackRef.current
+        const d = drag.current
+        if (!track || !d || e.pointerId !== d.pointerId) return
+        drag.current = null
+        if (!d.moved) return
+
+        // A fifth of a slide, or a quick flick, moves one slide; otherwise it settles back
+        const dx = e.clientX - d.startX
+        const flick = Math.abs(d.velocity) > 0.5
+        let target = d.startIndex
+        if (Math.abs(dx) > track.clientWidth * 0.2 || flick) target += dx < 0 ? 1 : -1
+        target = Math.max(0, Math.min(images.length - 1, target))
+
+        suppressClick.current = true
+        setGrabbing(false)
+        track.style.scrollSnapType = ""
+        goTo(target)
+    }
+
+    // The click that ends a drag must not open the lightbox
+    function handleClickCapture(e: React.MouseEvent) {
+        if (!suppressClick.current) return
+        suppressClick.current = false
+        e.preventDefault()
+        e.stopPropagation()
+    }
+
     const navButton = "rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-(--signal) focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-30"
 
     return (
@@ -355,11 +425,19 @@ function ProjectGallery({ title, images, onOpen }: { title: string; images: Proj
             <div
                 ref={trackRef}
                 onScroll={handleScroll}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
+                onClickCapture={handleClickCapture}
                 tabIndex={0}
                 role="region"
                 aria-roledescription="carousel"
                 aria-label={`${title} screenshots`}
-                className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-muted [scrollbar-width:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-scrollbar]:hidden"
+                className={cn(
+                    "flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-muted select-none [scrollbar-width:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-scrollbar]:hidden",
+                    grabbing && "cursor-grabbing [&_button]:cursor-grabbing"
+                )}
             >
                 {images.map((image, i) => (
                     <button
@@ -404,7 +482,8 @@ function ProjectGallery({ title, images, onOpen }: { title: string; images: Proj
     )
 }
 
-// Full-size view of one screenshot; arrow keys step through, Escape closes
+// Full-size view of one screenshot; arrow keys or a sideways swipe step through,
+// Escape or a downward swipe closes
 function ImageLightbox({ title, images, index, onIndex, onClose }: {
     title: string
     images: ProjectImage[]
@@ -413,7 +492,30 @@ function ImageLightbox({ title, images, index, onIndex, onClose }: {
     onClose: () => void
 }) {
     const count = images.length
-    const step = useCallback((delta: number) => onIndex((index + delta + count) % count), [index, count, onIndex])
+    const reduceMotion = useReducedMotion()
+    // Which way the last step went, so the next screenshot slides in from that side
+    const [direction, setDirection] = useState(0)
+    // A swipe released over the backdrop must not also count as a click that closes
+    const justDragged = useRef(false)
+    const step = useCallback((delta: number) => {
+        setDirection(delta)
+        onIndex((index + delta + count) % count)
+    }, [index, count, onIndex])
+
+    function handleDragEnd(_: unknown, info: PanInfo) {
+        justDragged.current = true
+        setTimeout(() => { justDragged.current = false }, 0)
+        const { offset, velocity } = info
+        if (Math.abs(offset.x) > Math.abs(offset.y)) {
+            if (count > 1 && (Math.abs(offset.x) > 80 || Math.abs(velocity.x) > 500)) step(offset.x < 0 ? 1 : -1)
+        } else if (offset.y > 100 || velocity.y > 500) {
+            onClose()
+        }
+    }
+
+    function handleBackdropClick() {
+        if (!justDragged.current) onClose()
+    }
 
     useEffect(() => {
         function handleKey(e: KeyboardEvent) {
@@ -437,7 +539,7 @@ function ImageLightbox({ title, images, index, onIndex, onClose }: {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-[6px] p-4 sm:p-8"
-            onClick={onClose}
+            onClick={handleBackdropClick}
         >
             <button
                 aria-label="Close screenshots"
@@ -454,13 +556,29 @@ function ImageLightbox({ title, images, index, onIndex, onClose }: {
                 className="w-full max-w-[min(72rem,calc(78vh*16/9))]"
                 onClick={(e) => e.stopPropagation()}
             >
-                <img
-                    src={image.src}
-                    alt={image.alt}
-                    width={1600}
-                    height={900}
-                    className="aspect-video w-full rounded-2xl border border-white/10 bg-card object-contain"
-                />
+                {/* Grab the screenshot: it follows the pointer, then springs back unless the swipe was far or fast enough */}
+                <motion.div
+                    drag
+                    dragDirectionLock
+                    dragSnapToOrigin
+                    dragElastic={0.6}
+                    dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
+                    onDragEnd={handleDragEnd}
+                    className="cursor-grab active:cursor-grabbing"
+                >
+                    <motion.img
+                        key={image.src}
+                        src={image.src}
+                        alt={image.alt}
+                        width={1600}
+                        height={900}
+                        draggable={false}
+                        initial={reduceMotion || direction === 0 ? false : { x: direction * 60, opacity: 0 }}
+                        animate={{ x: 0, opacity: 1 }}
+                        transition={{ type: "spring", damping: 30, stiffness: 320 }}
+                        className="aspect-video w-full select-none rounded-2xl border border-white/10 bg-card object-contain"
+                    />
+                </motion.div>
                 <figcaption className="mt-4 flex items-center gap-4 text-sm text-white/80">
                     <span className="shrink-0 font-mono text-xs tracking-[0.18em] text-white/50 tabular-nums">
                         {slideNumber(index + 1)}/{slideNumber(count)}

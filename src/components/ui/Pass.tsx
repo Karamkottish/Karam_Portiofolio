@@ -1,7 +1,8 @@
 import type { ReactNode } from "react"
-import { Plane } from "lucide-react"
+import { Plane, Scissors } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { StatusMark } from "@/components/ui/StatusMark"
+import { PassStub } from "@/components/ui/PassStub"
 import type { DepartureStatus } from "@/data/departures"
 
 export type PassField = { label: string; value: ReactNode; title?: string }
@@ -38,7 +39,8 @@ function RoutePoint({ label, value, align = "left" }: { label: string; value: st
 
 /**
  * A boarding-pass card: header, route (from → to with duration), a strip of fields, free body
- * content, then a tear line and a stub for tags and links. Used by the logbook and education.
+ * content, then a tear line and a stub for tags and links. The stub can be pulled sideways to tear
+ * it off (see PassStub). Used by the logbook and education.
  */
 export function Pass({ serial, kicker, title, status, from, to, duration, routeLabel, fields, tags, links, children, className }: PassProps) {
     const hasStub = Boolean(tags?.length || links?.length)
@@ -90,8 +92,11 @@ export function Pass({ serial, kicker, title, status, from, to, duration, routeL
 
             {hasStub && (
                 <>
-                    <div className="pass-perf mt-auto" aria-hidden="true" />
-                    <footer className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+                    <div className="pass-perf mt-auto" aria-hidden="true">
+                        {/* Hints that the stub below tears off */}
+                        <Scissors className="absolute -top-[9px] left-3 size-4 bg-card px-0.5 text-muted-foreground" />
+                    </div>
+                    <PassStub className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
                         {tags && tags.length > 0 && (
                             <ul className="flex flex-wrap gap-1.5" aria-label="Skills">
                                 {tags.map((tag) => (
@@ -109,6 +114,7 @@ export function Pass({ serial, kicker, title, status, from, to, duration, routeL
                                         href={link.href}
                                         target="_blank"
                                         rel="noopener noreferrer"
+                                        draggable={false}
                                         className="inline-flex h-8 items-center gap-1.5 rounded border border-border px-3 font-mono text-[11px] uppercase tracking-[0.08em] text-foreground transition-colors hover:border-(--signal) hover:text-(--signal) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                     >
                                         {link.icon}
@@ -118,7 +124,7 @@ export function Pass({ serial, kicker, title, status, from, to, duration, routeL
                                 ))}
                             </div>
                         )}
-                    </footer>
+                    </PassStub>
                 </>
             )}
         </article>
