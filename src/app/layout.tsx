@@ -5,7 +5,6 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { PerspectiveProvider } from "@/components/PerspectiveProvider";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { DebugProvider } from "@/components/DebugProvider";
 import { Analytics } from "@/components/Analytics";
 import { DeferredOverlays } from "@/components/ui/DeferredOverlays";
 
@@ -88,16 +87,14 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <DebugProvider>
-            <PerspectiveProvider>
-              <DeferredOverlays />
-              <Navbar />
-              <main className="min-h-screen">
-                {children}
-              </main>
-              <Footer />
-            </PerspectiveProvider>
-          </DebugProvider>
+          <PerspectiveProvider>
+            <DeferredOverlays />
+            <Navbar />
+            <main className="min-h-screen">
+              {children}
+            </main>
+            <Footer />
+          </PerspectiveProvider>
         </ThemeProvider>
       </body>
     </html>
