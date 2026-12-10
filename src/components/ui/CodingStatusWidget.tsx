@@ -85,7 +85,7 @@ export function CodingStatusWidget() {
             href={`https://github.com/${latestEvent.repo.name}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="fixed bottom-4 left-4 z-40 hidden lg:flex items-center gap-3 p-3 rounded-xl bg-card/95 border border-border hover:border-(--signal)/60 transition-colors group shadow-lg"
+            className="fixed bottom-4 left-4 z-40 hidden lg:flex items-center gap-3 p-3 rounded-xl glass-bar glass-firm backdrop-blur-[14px] backdrop-saturate-150 hover:border-(--signal)/60 transition-colors group"
         >
             <div className="relative flex items-center justify-center p-2 rounded-lg bg-muted transition-colors">
                 {icon()}

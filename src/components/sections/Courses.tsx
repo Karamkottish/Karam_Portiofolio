@@ -80,7 +80,7 @@ function CertificationModal({ course, onClose }: { course: Course | null; onClos
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     onClick={onClose}
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-[6px] p-4"
                 >
                     <m.div
                         role="dialog"

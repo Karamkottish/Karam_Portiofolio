@@ -426,7 +426,7 @@ function ImageLightbox({ title, images, index, onIndex, onClose }: {
     }, [onClose, step])
 
     const image = images[index]
-    const navButton = "shrink-0 rounded-full bg-white/10 p-2 text-white/70 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+    const navButton = "shrink-0 rounded-full bg-white/10 backdrop-blur-md p-2 text-white/70 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
 
     return (
         <motion.div
@@ -436,13 +436,13 @@ function ImageLightbox({ title, images, index, onIndex, onClose }: {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-100 flex items-center justify-center bg-black/85 p-4 sm:p-8"
+            className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-[6px] p-4 sm:p-8"
             onClick={onClose}
         >
             <button
                 aria-label="Close screenshots"
                 autoFocus
-                className="absolute top-6 right-6 z-101 rounded-full bg-white/10 p-2 text-white/70 transition-colors hover:bg-white/20 hover:text-white"
+                className="absolute top-6 right-6 z-101 rounded-full bg-white/10 backdrop-blur-md p-2 text-white/70 transition-colors hover:bg-white/20 hover:text-white"
                 onClick={onClose}
             >
                 <X className="w-6 h-6" />
@@ -524,12 +524,12 @@ function ProjectCard({ project, index, mode }: { project: Project; index: number
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            className="fixed inset-0 z-100 flex items-center justify-center bg-black/85 p-4 sm:p-8"
+                            className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-[6px] p-4 sm:p-8"
                             onClick={() => setIsModalOpen(false)}
                         >
                             <button
                                 aria-label="Close video"
-                                className="absolute top-6 right-6 p-2 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 rounded-full transition-colors z-101"
+                                className="absolute top-6 right-6 p-2 text-white/70 hover:text-white bg-white/10 backdrop-blur-md hover:bg-white/20 rounded-full transition-colors z-101"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     setIsModalOpen(false);
